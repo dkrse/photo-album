@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="search-section" id="search-section">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="margin: 0;">Search</h2>
+        <span id="photos-count" style="color: var(--secondary-color); font-size: 0.9rem;"></span>
+    </div>
+    <div class="search-controls">
+        <div class="search-row">
+            <input type="text" id="search-input" placeholder="Search photos..." autocomplete="off">
+            <div class="search-row-buttons">
+                <button id="toggle-filters" class="btn btn-secondary">▼ Show filters</button>
+                <button id="clear-filters" class="btn btn-secondary">Clear filters</button>
+                <button id="download-photos-btn" class="btn btn-success" title="Download all photos">📥 Download photos</button>
+                <button id="export-excel-btn" class="btn btn-primary" title="Export to Excel">📊 Export Excel</button>
+            </div>
+        </div>
+        <div id="filters-container" class="filters-hidden">
+        <div class="search-row filters-row">
+            <select id="filter-category">
+                <option value="">All categories</option>
+            </select>
+            <div class="tags-dropdown">
+                <div class="tags-dropdown-header" id="filter-tags-header">
+                    <span id="filter-tags-label">All tags</span>
+                    <span class="dropdown-arrow">▼</span>
+                </div>
+                <div class="tags-dropdown-content" id="filter-tags-content">
+                    <!-- Checkboxes will be populated here -->
+                </div>
+            </div>
+            <input type="text" id="date-from" placeholder="From date" readonly>
+            <input type="text" id="date-to" placeholder="To date" readonly>
+            <select id="filter-rating-from">
+                <option value="">Rating from</option>
+                <option value="1">⭐ 1/5</option>
+                <option value="2">⭐⭐ 2/5</option>
+                <option value="3">⭐⭐⭐ 3/5</option>
+                <option value="4">⭐⭐⭐⭐ 4/5</option>
+                <option value="5">⭐⭐⭐⭐⭐ 5/5</option>
+            </select>
+            <select id="filter-rating-to">
+                <option value="">Rating to</option>
+                <option value="1">⭐ 1/5</option>
+                <option value="2">⭐⭐ 2/5</option>
+                <option value="3">⭐⭐⭐ 3/5</option>
+                <option value="4">⭐⭐⭐⭐ 4/5</option>
+                <option value="5">⭐⭐⭐⭐⭐ 5/5</option>
+            </select>
+            <select id="filter-uploaded">
+                <option value="">All photos</option>
+                <option value="today">Today</option>
+                <option value="week">Last 7 days</option>
+                <option value="month">Last 30 days</option>
+                <option value="quarter">Last 90 days</option>
+            </select>
+        </div>
+        <div class="search-row filters-row" style="grid-template-columns: 1fr;">
+            <select id="sort-by">
+                <option value="random">Random</option>
+                <option value="title_asc">By title (A-Z)</option>
+                <option value="title_desc">By title (Z-A)</option>
+                <option value="size_desc">By size (largest → smallest)</option>
+                <option value="size_asc">By size (smallest → largest)</option>
+                <option value="date_desc">By date (newest → oldest)</option>
+                <option value="date_asc">By date (oldest → newest)</option>
+            </select>
+        </div>
+        <div class="search-row filters-row negation-filters">
+            <div class="tags-dropdown">
+                <div class="tags-dropdown-header" id="exclude-tags-header">
+                    <span id="exclude-tags-label">🚫 Exclude tags</span>
+                    <span class="dropdown-arrow">▼</span>
+                </div>
+                <div class="tags-dropdown-content" id="exclude-tags-content">
+                    <!-- Checkboxes will be populated here -->
+                </div>
+            </div>
+            <input type="text" id="exclude-date-from" placeholder="🚫 Exclude from date" readonly>
+            <input type="text" id="exclude-date-to" placeholder="🚫 Exclude to date" readonly>
+        </div>
+        </div>
+    </div>
+</div>
+
+<div class="photos-grid" id="photos-grid">
+</div>
+
+<div class="pagination" id="pagination">
+    <button id="prev-page" class="btn btn-secondary" disabled>Previous</button>
+    <span class="page-info">
+        Page <span id="current-page">1</span> of <span id="total-pages">1</span>
+        (<span id="total-photos">0</span> photos)
+    </span>
+    <button id="next-page" class="btn btn-secondary" disabled>Next</button>
+</div>
+
+<!-- Photo Viewer Modal -->
+<div id="photo-modal" class="modal photo-viewer-modal">
+    <div class="photo-viewer-content">
+        <div class="photo-viewer-header">
+            <div class="photo-viewer-controls">
+                <button id="zoom-out-btn" class="viewer-btn" title="Zoom out">🔍-</button>
+                <button id="zoom-in-btn" class="viewer-btn" title="Zoom in">🔍+</button>
+                <button id="fit-window-btn" class="viewer-btn" title="Fit to window">📐</button>
+                <button id="original-size-btn" class="viewer-btn" title="Original size">📏</button>
+                <button id="toggle-details-btn" class="viewer-btn" title="Show/hide details">ℹ️</button>
+                <button id="show-exif-btn" class="viewer-btn" title="Show EXIF data">📷</button>
+            </div>
+            <span class="close photo-viewer-close">&times;</span>
+        </div>
+        <div class="photo-viewer-main">
+            <button id="prev-photo-btn" class="photo-nav-btn photo-nav-prev" title="Previous photo (PgUp)">‹</button>
+            <div class="photo-container">
+                <img id="modal-image" src="" alt="" draggable="false">
+            </div>
+            <button id="next-photo-btn" class="photo-nav-btn photo-nav-next" title="Next photo (PgDn)">›</button>
+            <div class="photo-details" id="photo-details-panel">
+                <div class="details-content">
+                    <h3 id="modal-title"></h3>
+                    <p id="modal-description"></p>
+                    <div id="modal-info"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- EXIF Data Modal -->
+<div id="exif-modal" class="modal exif-modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>EXIF Data</h2>
+        <div id="gps-map-container" style="display: none; margin-bottom: 1rem;">
+            <div id="gps-map" style="height: 300px; width: 100%; border-radius: 8px;"></div>
+        </div>
+        <div id="exif-data-content"></div>
+    </div>
+</div>
+
+<div id="edit-photo-modal" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>Edit Photo</h2>
+        <form id="edit-photo-form">
+            <input type="hidden" id="edit-photo-id">
+            <input type="text" id="edit-title" placeholder="Title" required>
+            <textarea id="edit-description" placeholder="Description"></textarea>
+            <select id="edit-category">
+                <option value="">No category</option>
+            </select>
+            <div class="tags-dropdown">
+                <div class="tags-dropdown-header" id="edit-tags-header">
+                    <span id="edit-tags-label">Select tags</span>
+                    <span class="dropdown-arrow">▼</span>
+                </div>
+                <div class="tags-dropdown-content" id="edit-tags-content">
+                    <!-- Checkboxes will be populated here -->
+                </div>
+            </div>
+            <input type="text" id="edit-custom-datetime" placeholder="Date and time" readonly>
+            <select id="edit-rating">
+                <option value="">No rating</option>
+                <option value="1">⭐ 1/5</option>
+                <option value="2">⭐⭐ 2/5</option>
+                <option value="3">⭐⭐⭐ 3/5</option>
+                <option value="4">⭐⭐⭐⭐ 4/5</option>
+                <option value="5">⭐⭐⭐⭐⭐ 5/5</option>
+            </select>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-photo-modal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/datetime-picker.js"></script>
+<script src="/static/admin.js"></script>
+<script src="/static/upload.js"></script>
+<script src="/static/search.js"></script>
+<script src="/static/modal.js"></script>
+<script src="/static/photo-viewer.js"></script>
+{% endblock %}

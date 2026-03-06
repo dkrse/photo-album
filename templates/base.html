@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>{% block title %}Photos{% endblock %}</title>
+        <link rel="stylesheet" href="/static/style.css" />
+        <link rel="stylesheet" href="/static/vendor/flatpickr.min.css" />
+        <link
+            rel="stylesheet"
+            href="/static/vendor/flatpickr-material_blue.min.css"
+        />
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+        <style>
+            /* Hide content until user is authenticated */
+            body:not(.authenticated) .navbar,
+            body:not(.authenticated) .main-content {
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <nav class="navbar">
+            <div class="nav-container">
+                <div class="nav-brand">
+                    <h1 class="nav-title">Photos</h1>
+                </div>
+
+                <div class="nav-actions">
+                    <button id="upload-btn" class="nav-btn nav-btn-primary">
+                        <span class="btn-icon">⬆️</span>
+                        <span class="btn-text">Upload</span>
+                    </button>
+
+                    <div
+                        class="nav-dropdown"
+                        id="admin-dropdown"
+                        style="display: none"
+                    >
+                        <button
+                            class="nav-btn nav-btn-secondary dropdown-toggle"
+                        >
+                            <span class="btn-icon">⚙️</span>
+                            <span class="btn-text">Admin</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </button>
+                        <div class="dropdown-menu">
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                data-action="users"
+                                >👥 Users</a
+                            >
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                data-action="categories"
+                                >📁 Categories</a
+                            >
+                            <a href="#" class="dropdown-item" data-action="tags"
+                                >🏷️ Tags</a
+                            >
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                data-action="system-settings"
+                                >⚙️ System Settings</a
+                            >
+                        </div>
+                    </div>
+
+                    <div class="nav-dropdown">
+                        <button
+                            class="nav-btn nav-btn-secondary dropdown-toggle"
+                        >
+                            <span class="btn-icon">👁️</span>
+                            <span class="btn-text">View</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </button>
+                        <div class="dropdown-menu">
+                            <label class="dropdown-item dropdown-checkbox">
+                                <input
+                                    type="checkbox"
+                                    id="search-toggle-checkbox"
+                                    checked
+                                />
+                                <span>🔍 Search</span>
+                            </label>
+                            <label class="dropdown-item dropdown-checkbox">
+                                <input
+                                    type="checkbox"
+                                    id="description-toggle-checkbox"
+                                    checked
+                                />
+                                <span>📝 Photo Descriptions</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="nav-user">
+                    <button
+                        id="theme-toggle"
+                        class="icon-btn"
+                        title="Toggle theme"
+                    >
+                        <span class="theme-icon">🌙</span>
+                    </button>
+
+                    <div class="nav-dropdown user-dropdown">
+                        <button class="nav-btn nav-btn-user dropdown-toggle">
+                            <span class="user-icon">👤</span>
+                            <span
+                                id="username-display"
+                                class="username-text"
+                            ></span>
+                            <span class="dropdown-arrow">▼</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                id="display-settings-menu-item"
+                                >👁️ Display Settings</a
+                            >
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                id="change-password-menu-item"
+                                >🔒 Change Password</a
+                            >
+                            <div class="dropdown-divider"></div>
+                            <a
+                                href="#"
+                                class="dropdown-item"
+                                id="logout-menu-item"
+                                >🚪 Logout</a
+                            >
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Login Modal -->
+        <div id="login-modal" class="modal auth-modal">
+            <div class="modal-content auth-modal-content">
+                <h2>Login</h2>
+                <form id="login-form">
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="Username"
+                        required
+                        autocomplete="username"
+                    />
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Password"
+                        required
+                        autocomplete="current-password"
+                    />
+                    <button type="submit" class="btn btn-primary">
+                        Login
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Upload Photo Modal -->
+        <div id="upload-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Upload Photos <span id="upload-progress-header" style="color: var(--secondary-color); font-size: 0.9rem;"></span></h2>
+                <form id="upload-form" enctype="multipart/form-data">
+                    <div class="upload-area" id="upload-area">
+                        <div class="upload-icon">📁</div>
+                        <div class="upload-text">
+                            <p><strong>Click or drag files here</strong></p>
+                            <p>Supported formats: JPG, PNG, GIF, BMP, WEBP</p>
+                        </div>
+                        <input
+                            type="file"
+                            id="photo-file"
+                            accept="image/*"
+                            multiple
+                            required
+                        />
+                    </div>
+                    <div id="selected-files-list"></div>
+                    <input
+                        type="text"
+                        id="photo-title"
+                        placeholder="Photo title (for single upload)"
+                        style="display: none;"
+                    />
+                    <textarea
+                        id="photo-description"
+                        placeholder="Photo description (for all photos)"
+                    ></textarea>
+                    <select id="photo-category">
+                        <option value="">No category</option>
+                    </select>
+                    <div class="tags-dropdown">
+                        <div
+                            class="tags-dropdown-header"
+                            id="upload-tags-header"
+                        >
+                            <span id="upload-tags-label">Select tags</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </div>
+                        <div
+                            class="tags-dropdown-content"
+                            id="upload-tags-content"
+                        >
+                            <!-- Checkboxes will be populated here -->
+                        </div>
+                    </div>
+                    <input
+                        type="text"
+                        id="custom-datetime"
+                        placeholder="Date and time (for all photos)"
+                        readonly
+                    />
+                    <div id="upload-progress-container"></div>
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary" id="upload-submit-btn">
+                            Upload
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('upload-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Users Management Modal -->
+        <div id="users-modal" class="modal">
+            <div class="modal-content large-modal">
+                <span class="close">&times;</span>
+                <h2>User Management</h2>
+                <div class="modal-sections">
+                    <div class="modal-section">
+                        <h3>New User</h3>
+                        <form id="create-user-form">
+                            <input
+                                type="text"
+                                id="new-username"
+                                placeholder="Username"
+                                required
+                            />
+                            <input
+                                type="email"
+                                id="new-email"
+                                placeholder="Email"
+                                required
+                            />
+                            <input
+                                type="password"
+                                id="new-password"
+                                placeholder="Password"
+                                required
+                            />
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="is-admin" /> Admin
+                            </label>
+                            <button type="submit" class="btn btn-primary">
+                                Create
+                            </button>
+                        </form>
+                    </div>
+                    <div class="modal-section">
+                        <h3>Users</h3>
+                        <div id="users-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit User Modal -->
+        <div id="edit-user-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Edit User</h2>
+                <form id="edit-user-form">
+                    <input type="hidden" id="edit-user-id" />
+                    <input
+                        type="text"
+                        id="edit-user-username"
+                        placeholder="Username"
+                        required
+                    />
+                    <input
+                        type="email"
+                        id="edit-user-email"
+                        placeholder="Email"
+                        required
+                    />
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="edit-user-admin" /> Admin
+                    </label>
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary">
+                            Save
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('edit-user-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- User Tags Management Modal -->
+        <div id="user-tags-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>
+                    Tag Management for User
+                    <span id="user-tags-username"></span>
+                </h2>
+                <input type="hidden" id="user-tags-id" />
+                <div class="tags-assignment">
+                    <h3>Restricted Tags</h3>
+                    <p>
+                        Check the tags this user can see and use:
+                    </p>
+                    <div id="available-tags-list"></div>
+
+                    <div class="tag-management">
+                        <h4>Quick Tag Management</h4>
+                        <div class="tag-actions">
+                            <select id="tag-to-add">
+                                <option value="">Select tag to add</option>
+                            </select>
+                            <button
+                                class="btn btn-success btn-small"
+                                onclick="addSingleTag()"
+                            >
+                                Add
+                            </button>
+                        </div>
+                        <div class="user-current-tags">
+                            <h5>Currently assigned tags:</h5>
+                            <div id="current-user-tags"></div>
+                        </div>
+                    </div>
+
+                    <div class="modal-actions">
+                        <button
+                            id="save-user-tags-btn"
+                            class="btn btn-primary"
+                            onclick="saveUserTags()"
+                        >
+                            Save All
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('user-tags-modal')"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Categories Management Modal -->
+        <div id="categories-modal" class="modal">
+            <div class="modal-content large-modal">
+                <span class="close">&times;</span>
+                <h2>Category Management</h2>
+                <div class="modal-sections">
+                    <div class="modal-section">
+                        <h3>New Category</h3>
+                        <form id="create-category-form">
+                            <input
+                                type="text"
+                                id="category-name"
+                                placeholder="Category name"
+                                required
+                            />
+                            <input
+                                type="text"
+                                id="category-description"
+                                placeholder="Description"
+                            />
+                            <button type="submit" class="btn btn-primary">
+                                Create
+                            </button>
+                        </form>
+                    </div>
+                    <div class="modal-section">
+                        <h3>Categories</h3>
+                        <div id="categories-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit Category Modal -->
+        <div id="edit-category-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Edit Category</h2>
+                <form id="edit-category-form">
+                    <input type="hidden" id="edit-category-id" />
+                    <input
+                        type="text"
+                        id="edit-category-name"
+                        placeholder="Category name"
+                        required
+                    />
+                    <input
+                        type="text"
+                        id="edit-category-description"
+                        placeholder="Description"
+                    />
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary">
+                            Save
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('edit-category-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tags Management Modal -->
+        <div id="tags-modal" class="modal">
+            <div class="modal-content large-modal">
+                <span class="close">&times;</span>
+                <h2>Tag Management</h2>
+                <div class="modal-sections">
+                    <div class="modal-section">
+                        <h3>New Tag</h3>
+                        <form id="create-tag-form">
+                            <input
+                                type="text"
+                                id="tag-name"
+                                placeholder="Tag name"
+                                required
+                            />
+                            <input
+                                type="text"
+                                id="tag-description"
+                                placeholder="Description"
+                            />
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="tag-restricted" />
+                                Restricted
+                            </label>
+                            <button type="submit" class="btn btn-primary">
+                                Create
+                            </button>
+                        </form>
+                    </div>
+                    <div class="modal-section">
+                        <h3>Tags</h3>
+                        <div id="tags-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit Tag Modal -->
+        <div id="edit-tag-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Edit Tag</h2>
+                <form id="edit-tag-form">
+                    <input type="hidden" id="edit-tag-id" />
+                    <input
+                        type="text"
+                        id="edit-tag-name"
+                        placeholder="Tag name"
+                        required
+                    />
+                    <input
+                        type="text"
+                        id="edit-tag-description"
+                        placeholder="Description"
+                    />
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="edit-tag-restricted" />
+                        Restricted
+                    </label>
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary">
+                            Save
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('edit-tag-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Display Settings Modal -->
+        <div id="display-settings-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Display Settings</h2>
+                <div class="settings-section">
+                    <h3>Photo Display</h3>
+                    <label class="setting-label">
+                        <span>Photos per page:</span>
+                        <select id="photos-per-page">
+                            <option value="12">12</option>
+                            <option value="24">24</option>
+                            <option value="48">48</option>
+                            <option value="96">96</option>
+                            <option value="all">All</option>
+                        </select>
+                    </label>
+                    <label class="setting-label">
+                        <span>Show descriptions:</span>
+                        <input type="checkbox" id="show-descriptions-setting" />
+                    </label>
+                    <label class="setting-label">
+                        <span>Show search:</span>
+                        <input type="checkbox" id="show-search-setting" />
+                    </label>
+                </div>
+                <div class="settings-section">
+                    <h3>Excluded Tags</h3>
+                    <p style="font-size: 0.9rem; color: var(--secondary-color); margin-bottom: 0.5rem;">
+                        Photos with these tags will not appear in search results:
+                    </p>
+                    <div class="tags-dropdown">
+                        <div class="tags-dropdown-header" id="excluded-tags-settings-header">
+                            <span id="excluded-tags-settings-label">No excluded tags</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </div>
+                        <div class="tags-dropdown-content" id="excluded-tags-settings-content">
+                            <!-- Checkboxes will be populated here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button id="save-settings-btn" class="btn btn-primary">
+                        Save
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        onclick="closeModal('display-settings-modal')"
+                    >
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Change Password Modal -->
+        <div id="change-password-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Change Password</h2>
+                <form id="change-password-form">
+                    <input
+                        type="password"
+                        id="current-password"
+                        placeholder="Current password"
+                        required
+                    />
+                    <input
+                        type="password"
+                        id="new-password"
+                        placeholder="New password"
+                        required
+                    />
+                    <input
+                        type="password"
+                        id="confirm-password"
+                        placeholder="Confirm new password"
+                        required
+                    />
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary">
+                            Change Password
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('change-password-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- System Settings Modal -->
+        <div id="system-settings-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>System Settings</h2>
+                <form id="system-settings-form">
+                    <h3>Map Server (GPS)</h3>
+                    <p style="font-size: 0.9rem; color: var(--secondary-color); margin-bottom: 1rem;">
+                        URL template for tile server. Usage: {s} = server, {z} = zoom, {x}/{y} = coordinates
+                    </p>
+                    <input
+                        type="text"
+                        id="map-tile-server"
+                        placeholder="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        required
+                    />
+                    <p style="font-size: 0.85rem; color: var(--secondary-color); margin-top: 0.5rem;">
+                        <strong>Examples:</strong><br>
+                        • OpenStreetMap: https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png<br>
+                        • CartoDB: https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png<br>
+                        • Offline: http://localhost:8080/styles/osm-bright/{z}/{x}/{y}.png
+                    </p>
+                    <div class="modal-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="closeModal('system-settings-modal')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <main class="main-content">{% block content %}{% endblock %}</main>
+
+        <script src="/static/vendor/flatpickr.min.js"></script>
+        <script src="/static/vendor/flatpickr-sk.min.js"></script>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+        <script src="/static/auth.js"></script>
+        <script src="/static/theme.js"></script>
+        <script src="/static/modals.js"></script>
+        <script src="/static/pagination.js"></script>
+        <script src="/static/ui-controls.js"></script>
+        {% block scripts %}{% endblock %}
+    </body>
+</html>
